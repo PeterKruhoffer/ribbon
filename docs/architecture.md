@@ -99,7 +99,7 @@ The list id is a random UUID, and the share link is `/lists/:listId`. The owner 
 | `alchemy.run.ts`          | Stack: Backend, Website, bindings                                                                                     |
 | `src/backend`             | Effect Worker, Durable Object and its SQL (`store.ts`), photo bucket (`photos.ts`), and Clerk token check (`auth.ts`) |
 | `src/shared`              | The HTTP API (`api.ts`), and schemas and tagged errors used by both sides                                             |
-| `src/live`                | WebSocket protocol and browser client                                                                                 |
+| `src/live`                | WebSocket protocol, browser client, and the list page's store (`list.ts`)                                             |
 | `src/ui`                  | StyleX tokens and shared UI pieces. See [Design](design.md).                                                          |
 | `src/routes`              | TanStack Start pages. `routeTree.gen.ts` is generated; do not edit it, but keep it in Git.                            |
 | `scripts/verify-live.mjs` | End-to-end checks against a running deployment                                                                        |

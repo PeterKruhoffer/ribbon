@@ -1,11 +1,9 @@
 import { useAuth } from "@clerk/react";
 import * as stylex from "@stylexjs/stylex";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { connectLive } from "../live/client.ts";
-import { entityTopic } from "../live/protocol.ts";
-import { Option, Schema } from "effect";
-import { type ListEdit, ListView, unreadableAnswer } from "../shared/wishlist.ts";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { authHeaders, createLiveList, guestToken } from "../live/list.ts";
+import type { ListEdit } from "../shared/wishlist.ts";
 import { draftsOf, ListEditor } from "../ui/editor.tsx";
 import { ClaimGift, OpenBox, WrappedGift } from "../ui/figures.tsx";
 import { Page, readError, Ribbon, row, Tag, ui } from "../ui/kit.tsx";
@@ -20,25 +18,18 @@ import { color, figure } from "../ui/tokens.stylex.ts";
 
 export const Route = createFileRoute("/lists/$listId")({ component: ListPage });
 
-const decodeListView = Schema.decodeUnknownOption(ListView);
-
-function guestToken() {
-  let token = localStorage.getItem("ribbon-guest");
-  if (!token) {
-    token = crypto.randomUUID();
-    localStorage.setItem("ribbon-guest", token);
-  }
-  return token;
-}
-
 function ListPage() {
   const { listId } = Route.useParams();
   // Wait for Clerk before the first fetch. Fetching signed out would show the
   // owner the guest view, claims included.
   const { isLoaded, userId, getToken } = useAuth();
-  const [list, setList] = useState<ListView | "missing" | "deleted">();
-  const [events, setEvents] = useState(0);
-  const [error, setError] = useState<string>();
+  const [live] = useState(createLiveList);
+  // userId is a dependency so signing in or out reloads the list in its new role.
+  const open = useCallback(
+    (onChange: () => void) => (isLoaded ? live.open(listId, getToken, onChange) : () => {}),
+    [live, isLoaded, userId, listId, getToken],
+  );
+  const { list, error, events } = useSyncExternalStore(open, live.get, live.get);
   const [copied, setCopied] = useState(false);
   const [claiming, setClaiming] = useState<string>();
   const [editing, setEditing] = useState(false);
@@ -50,87 +41,32 @@ function ListPage() {
   // tag swings in only for an item that becomes taken while the page is open.
   const takenAtLoad = useRef<{ listId: string; ids: Set<string> }>(undefined);
 
-  const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
-    const token = await getToken();
-    return token ? { authorization: `Bearer ${token}` } : {};
-  }, [getToken]);
-
-  // userId is a dependency so signing in or out reloads the list in its new role.
-  const load = useCallback(async () => {
-    if (!isLoaded) return;
-    // The guest token makes the answer count this browser's own claims.
-    const response = await fetch(`/api/lists/${listId}`, {
-      headers: { ...(await authHeaders()), "x-ribbon-guest": guestToken() },
-    });
-    if (response.status === 404) return setList("missing");
-    if (!response.ok) return setError(await readError(response));
-    const view = decodeListView(await response.json());
-    if (Option.isSome(view)) setList(view.value);
-    else setError(unreadableAnswer);
-  }, [isLoaded, userId, listId, authHeaders]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const shown = typeof list === "object" ? list : undefined;
-  const itemIds = shown?.items.map((item) => item.id).join(",");
-  const role = shown?.role;
-  useEffect(() => {
-    if (!itemIds) return;
-    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    // Session tokens last a minute, so each reconnect asks Clerk for a fresh one.
-    const url = async () => {
-      const token = await getToken();
-      const query = token ? `?token=${encodeURIComponent(token)}` : "";
-      return `${protocol}//${location.host}/api/lists/${listId}/live${query}`;
-    };
-    const live = connectLive(url, { onReconnect: () => void load() });
-    // The owner's edits arrive on the list's topic; claims on each item's.
-    void live.subscribe({
-      id: "list",
-      topic: entityTopic("List", listId),
-      onEvent: () => void load(),
-    });
-    for (const id of itemIds.split(",")) {
-      void live.subscribe({
-        id,
-        topic: entityTopic("Item", id),
-        onEvent: () => {
-          setEvents((count) => count + 1);
-          void load();
-        },
-      });
-    }
-    return () => live.close();
-  }, [itemIds, role, listId, getToken, load]);
-
   const claim = async (itemId: string, title: string) => {
-    setError(undefined);
+    live.set({ error: undefined });
     setClaiming(itemId);
     const response = await fetch(`/api/lists/${listId}/items/${itemId}/claim`, {
       method: "POST",
-      headers: { ...(await authHeaders()), "content-type": "application/json" },
+      headers: { ...(await authHeaders(getToken)), "content-type": "application/json" },
       body: JSON.stringify({ guest: guestToken() }),
     });
     if (response.ok) setClaimed((last) => ({ id: (last?.id ?? 0) + 1, title, undone: false }));
-    else setError(await readError(response));
-    await load();
+    else live.set({ error: await readError(response) });
+    await live.load();
     setClaiming(undefined);
   };
 
   // Undoes this browser's latest claim on the item.
   const unclaim = async (itemId: string, title: string) => {
-    setError(undefined);
+    live.set({ error: undefined });
     setClaiming(itemId);
     const response = await fetch(`/api/lists/${listId}/items/${itemId}/claim`, {
       method: "DELETE",
-      headers: { ...(await authHeaders()), "content-type": "application/json" },
+      headers: { ...(await authHeaders(getToken)), "content-type": "application/json" },
       body: JSON.stringify({ guest: guestToken() }),
     });
     if (response.ok) setClaimed((last) => ({ id: (last?.id ?? 0) + 1, title, undone: true }));
-    else setError(await readError(response));
-    await load();
+    else live.set({ error: await readError(response) });
+    await live.load();
     setClaiming(undefined);
   };
 
@@ -141,25 +77,25 @@ function ListPage() {
       )
     )
       return;
-    setError(undefined);
+    live.set({ error: undefined });
     setDeleting(true);
     const response = await fetch(`/api/lists/${listId}`, {
       method: "DELETE",
-      headers: await authHeaders(),
+      headers: await authHeaders(getToken),
     });
     setDeleting(false);
-    if (response.ok) setList("deleted");
-    else setError(await readError(response));
+    if (response.ok) live.set({ list: "deleted" });
+    else live.set({ error: await readError(response) });
   };
 
   const save = async (edit: ListEdit) => {
     const response = await fetch(`/api/lists/${listId}`, {
       method: "PUT",
-      headers: { ...(await authHeaders()), "content-type": "application/json" },
+      headers: { ...(await authHeaders(getToken)), "content-type": "application/json" },
       body: JSON.stringify(edit),
     });
     if (!response.ok) return readError(response);
-    await load();
+    await live.load();
     setEditing(false);
   };
 
@@ -362,21 +298,23 @@ function ListPage() {
 
 // The owner's note, cut off after three lines with a button to read the rest.
 function Note({ text }: { text: string }) {
-  const ref = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
-  useEffect(() => {
-    const note = ref.current;
-    if (!note || open) return;
-    const measure = () => setLong(note.scrollHeight > note.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(note);
-    return () => observer.disconnect();
-  }, [open, text]);
+  // Measures the cut-off note. text is a dependency because new text can need
+  // the button without changing the note's size.
+  const measure = useCallback(
+    (note: HTMLParagraphElement) => {
+      const update = () => setLong(note.scrollHeight > note.clientHeight + 1);
+      update();
+      const observer = new ResizeObserver(update);
+      observer.observe(note);
+      return () => observer.disconnect();
+    },
+    [text],
+  );
   return (
     <div {...stylex.props(s.noteWrap)}>
-      <p ref={ref} {...stylex.props(s.note, !open && s.clamp)}>
+      <p ref={open ? undefined : measure} {...stylex.props(s.note, !open && s.clamp)}>
         {text}
       </p>
       {long && (

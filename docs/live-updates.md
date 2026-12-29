@@ -40,6 +40,8 @@ Server to browser:
 
 `src/live/client.ts` is the browser side. It has the same shape as fate's live connector (`subscribe` returns an unsubscribe function, plus `close`), so fate can use it later. It asks for a fresh URL, with a fresh session token, before each connection. After a reconnect it subscribes again. It does not replay missed events, so the page refetches on reconnect.
 
+`src/live/list.ts` holds the list on screen, outside React. The list page reads it with `useSyncExternalStore`, which opens it once Clerk has loaded and reopens it when the viewer signs in or out. It fetches the list, keeps one socket for the current role and items, and drops an answer that was requested before a sign-in or sign-out.
+
 ## Spoiler protection
 
 - The owner view has no `remaining` counts.
