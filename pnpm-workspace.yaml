@@ -21,14 +21,9 @@ verifyDepsBeforeRun: error
 skills:
   dirs: []
 
-# The Vite+ core reports its toolchain version, not the Vite version it contains.
-peerDependencyRules:
-  allowedVersions:
-    vite: 1.6.0
-
 overrides:
-  vite@*: npm:@voidzero-dev/vite-plus-core@1.6.0
-  "@effect/platform-node-shared": 4.1.4
-  "@effect/sql-d1": 4.1.4
-  "@effect/sql-sqlite-do": 4.1.4
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  "@effect/platform-node-shared": 4.2.2
+  "@effect/sql-d1": 4.2.2
+  "@effect/sql-sqlite-do": 4.2.2
   unenv: 2.0.0-rc.24

@@ -6,10 +6,10 @@ cd "$repo_root"
 
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v pnpm >/dev/null 2>&1; then
-  npm install --global --prefix "$HOME/.local" --ignore-scripts pnpm@12.11.1
+  npm install --global --prefix "$HOME/.local" --ignore-scripts pnpm@12.31.0
 fi
 # pnpm selects the exact packageManager version from package.json.
-[[ "$(pnpm --version)" == "12.11.1" ]]
+[[ "$(pnpm --version)" == "12.31.0" ]]
 
 # Amp and supervised services start in separate login shells.
 profile_marker="# Ribbon package tools"
