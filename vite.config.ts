@@ -25,10 +25,25 @@ const stylexAssetNames: Plugin = {
   },
 };
 
+// Imports and React.useEffect need separate rules. See docs/development.md, "No effect hooks".
+const effectHooks = ["useEffect", "useLayoutEffect", "useInsertionEffect"];
+const noEffectHooks =
+  "Do not use React's effect hooks. Compute values while rendering, do work in event handlers, read outside data with useSyncExternalStore, and set up DOM nodes in a ref callback that returns its cleanup. See docs/development.md.";
+
 export default defineConfig({
   plugins: [stylex.vite(), stylexAssetNames, tanstackStart(), viteReact()],
   lint: {
     ignorePatterns: ["src/routeTree.gen.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "react", importNames: effectHooks, message: noEffectHooks }] },
+      ],
+      "no-restricted-properties": [
+        "error",
+        ...effectHooks.map((property) => ({ property, message: noEffectHooks })),
+      ],
+    },
     options: { typeAware: true, typeCheck: true },
   },
   fmt: {

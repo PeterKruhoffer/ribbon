@@ -24,6 +24,18 @@
 
 Run `pnpm check` and `pnpm build` after every change.
 
+## No effect hooks
+
+`pnpm check` fails on React's `useEffect`, `useLayoutEffect`, and `useInsertionEffect`, however they are imported or called. Two Oxlint rules in `vite.config.ts` do this: `no-restricted-imports` for imports and `no-restricted-properties` for `React.useEffect`. The first also rejects `import * as React from "react"`, so import the names you need. Do not turn the rules off for a line or a file.
+
+| Instead of an effect that                 | Do                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Computes state from props or state        | Compute it while rendering.                                                                 |
+| Reacts to a click or a submit             | Do the work in the event handler.                                                           |
+| Resets state when a prop changes          | Give the component a `key`.                                                                 |
+| Loads or subscribes to data outside React | Keep the data in a store and read it with `useSyncExternalStore`, like `src/live/list.ts`.  |
+| Measures or observes a DOM node           | Use a ref callback that returns its cleanup, like `Note` in `src/routes/lists.$listId.tsx`. |
+
 ## Local dev
 
 Copy `.env.example` to `.env`. It holds the two Clerk values for the development instance; both are public. Vite reads `VITE_CLERK_PUBLISHABLE_KEY` into the browser bundle, and Alchemy binds `CLERK_JWT_KEY` to the Backend. In orbs, the Amp project sets both as environment variables. See [Auth](auth.md).

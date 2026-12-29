@@ -16,6 +16,7 @@ Ribbon is a shared gift wish list. The owner signs in with Clerk, makes a list, 
 - `alchemy.run.ts` defines all Cloudflare infrastructure. Do not add Wrangler config or `@cloudflare/vite-plugin`.
 - Import Alchemy's Cloudflare resources from `@alchemy.run/cloudflare`. Alchemy 2.0.0-beta.84 removed `alchemy/Cloudflare`.
 - The owner must never receive claim data or claim events. See [Live updates](live-updates.md).
+- Do not use `useEffect`, `useLayoutEffect`, or `useInsertionEffect`. `pnpm check` rejects them. See [No effect hooks](development.md#no-effect-hooks) for what to use instead.
 - Style with StyleX. See [Design](design.md).
 - Never commit secrets.
 - The Backend decides who owns a list from a verified Clerk token. Never trust a role the browser sends. See [Auth](auth.md).
