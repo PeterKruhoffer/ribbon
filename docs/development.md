@@ -6,6 +6,7 @@
 - Vite+ runs dev, build, Oxlint, and Oxfmt. Configure them in `vite.config.ts`. Do not add Biome, ESLint, or Prettier.
 - `pnpm-workspace.yaml` holds a supply-chain policy (release age, provenance, build scripts). Do not bypass it to make an install pass.
 - Upgrade `effect`, `@effect/platform-node`, and the `@effect/*` overrides in `pnpm-workspace.yaml` together, so the lockfile holds one Effect version. Upgrade `alchemy` and `@alchemy.run/cloudflare` together; they pin each other's exact version.
+- An Alchemy upgrade can also upgrade the account's state store, which every stage and other projects share. Older Alchemy versions then refuse to run, so the CI rollback cannot deploy a commit from before the upgrade. beta.88 moved the store from v8 to v9. Before upgrading, compare `STATE_STORE_VERSION` in `@alchemy.run/cloudflare`'s `src/StateStore/Api.ts`.
 - `workerd` must not run its install script: the platform package already has the binary. `allowBuilds` lists it by exact version, so update that entry when an Alchemy upgrade moves `workerd`.
 
 ## Commands

@@ -16,7 +16,7 @@ blockExoticSubdeps: true
 strictDepBuilds: true
 allowBuilds:
   # The optional platform package already contains the binary. No downloader needed.
-  workerd@1.20261026.1: false
+  workerd@1.20261117.1: false
 verifyDepsBeforeRun: error
 skills:
   dirs: []
